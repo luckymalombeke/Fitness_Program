@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import './index.css';
 
 // --- SVG Icons ---
@@ -17,11 +17,25 @@ const CalendarIcon = () => (
   </svg>
 );
 
-// --- Mock Data ---
+const UserIcon = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+    <circle cx="12" cy="7" r="4"></circle>
+  </svg>
+);
 
-const userDatabase = {
+const MessageIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+  </svg>
+);
+
+// --- Extended Database ---
+
+const INITIAL_DATABASE = {
   sarah: {
-    id: 'sarah',
+    id: 'user_1',
+    role: 'user',
     username: 'sarah',
     password: '123',
     name: 'Sarah Wijaya',
@@ -34,14 +48,13 @@ const userDatabase = {
       { id: 2, title: 'Pemanasan 10 Menit', description: 'Persiapan sebelum sesi', icon: '🏃‍♂️', completed: true },
       { id: 3, title: 'Tidur 7-8 Jam', description: 'Pemulihan otot penting', icon: '💤', completed: false }
     ],
-    focus: {
-      title: 'Upper Body Strength & Core',
-      trainer: 'Trainer Budi',
-      time: '15:00'
-    }
+    trainerId: 'trainer_1',
+    advice: 'Jangan lupa fokus pada core hari ini ya Sarah! Semangat!',
+    focus: { title: 'Upper Body Strength & Core', trainer: 'Budi Santoso', time: '15:00' }
   },
   andi: {
-    id: 'andi',
+    id: 'user_2',
+    role: 'user',
     username: 'andi',
     password: '123',
     name: 'Andi Pratama',
@@ -53,36 +66,27 @@ const userDatabase = {
       { id: 1, title: 'Push Up Pagi 50x', description: 'Rutinitas bangkit tidur', icon: '💪', completed: false },
       { id: 2, title: 'Lari 3 KM', description: 'Kardio pagi sebelum aktivitas', icon: '🏃‍♂️', completed: false }
     ],
-    focus: {
-      title: 'Stamina & Leg Day',
-      trainer: 'Trainer Siti',
-      time: '09:00'
-    }
+    trainerId: 'trainer_1',
+    advice: 'Lari pagi jangan terlalu dipaksakan, Andi. Dengarkan tubuhmu.',
+    focus: { title: 'Stamina & Leg Day', trainer: 'Siti Aminah', time: '09:00' }
+  },
+  budi: {
+    id: 'trainer_1',
+    role: 'trainer',
+    username: 'budi',
+    password: '123',
+    name: 'Budi Santoso',
+    expertise: 'Strength & Conditioning',
+    avatar: 'https://images.unsplash.com/photo-1594381898411-846e7d193883?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
+    studentIds: ['user_1', 'user_2']
   }
 };
 
-const mockTrainers = [
-  {
-    id: 1,
-    name: 'Budi Santoso',
-    expertise: 'Strength & Conditioning',
-    available: 'Hari ini, 15:00',
-    tags: ['Angkat Beban', 'Hipertrofi'],
-    image: 'https://images.unsplash.com/photo-1594381898411-846e7d193883?ixlib=rb-4.0.3&auto=format&fit=crop&w=150&q=80'
-  },
-  {
-    id: 2,
-    name: 'Siti Aminah',
-    expertise: 'Calisthenics & Core',
-    available: 'Besok, 09:00',
-    tags: ['Bodyweight', 'Mobility'],
-    image: 'https://images.unsplash.com/photo-1574680096145-d05b474e2155?ixlib=rb-4.0.3&auto=format&fit=crop&w=150&q=80'
-  }
-];
-
 function App() {
+  const [db, setDb] = useState(INITIAL_DATABASE);
   const [currentUser, setCurrentUser] = useState(null);
-  const [habits, setHabits] = useState([]);
+  const [selectedStudentId, setSelectedStudentId] = useState(null);
+  const [newAdvice, setNewAdvice] = useState('');
 
   // Login Form State
   const [username, setUsername] = useState('');
@@ -91,34 +95,48 @@ function App() {
 
   const handleLogin = (e) => {
     e.preventDefault();
-    const user = userDatabase[username.toLowerCase()];
+    const user = Object.values(db).find(u => u.username === username.toLowerCase());
     if (user && user.password === password) {
       setCurrentUser(user);
-      setHabits(user.habits);
       setLoginError('');
       setUsername('');
       setPassword('');
     } else {
-      setLoginError('Username atau password salah. Coba: sarah / andi, password: 123');
+      setLoginError('Username/password salah. Coba: sarah (user) atau budi (trainer), pass: 123');
     }
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
-    setHabits([]);
+    setSelectedStudentId(null);
   };
 
-  const autofillLogin = (usr) => {
-    setUsername(usr);
-    setPassword('123');
+  const toggleHabit = (userId, habitId) => {
+    const updatedDb = { ...db };
+    const userKey = Object.keys(db).find(key => db[key].id === userId);
+    if (userKey) {
+      updatedDb[userKey].habits = updatedDb[userKey].habits.map(h =>
+        h.id === habitId ? { ...h, completed: !h.completed } : h
+      );
+      setDb(updatedDb);
+      // Update current user if it's the one logged in
+      if (currentUser.id === userId) {
+        setCurrentUser(updatedDb[userKey]);
+      }
+    }
   };
 
-  const toggleHabit = (id) => {
-    setHabits(habits.map(h =>
-      h.id === id ? { ...h, completed: !h.completed } : h
-    ));
+  const sendAdvice = () => {
+    if (!selectedStudentId || !newAdvice) return;
+    const updatedDb = { ...db };
+    const studentKey = Object.keys(db).find(key => db[key].id === selectedStudentId);
+    if (studentKey) {
+      updatedDb[studentKey].advice = newAdvice;
+      setDb(updatedDb);
+      setNewAdvice('');
+      alert(`Pesan berhasil dikirim ke ${updatedDb[studentKey].name}`);
+    }
   };
-
 
   // --- Render Login Screen ---
   if (!currentUser) {
@@ -126,7 +144,7 @@ function App() {
       <div className="login-container">
         <div className="login-card glass-card">
           <h2>FitHabit</h2>
-          <p>Login ke Dashboard Pelatihan Kamu</p>
+          <p>Pilih Portal & Masuk ke Akun Anda</p>
 
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {loginError && <div style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{loginError}</div>}
@@ -136,7 +154,7 @@ function App() {
               <input
                 type="text"
                 className="form-input"
-                placeholder="Masukkan username..."
+                placeholder="sarah atau budi..."
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
@@ -148,21 +166,21 @@ function App() {
               <input
                 type="password"
                 className="form-input"
-                placeholder="Masukkan password..."
+                placeholder="123"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
             </div>
 
-            <button type="submit" className="btn-primary">Masuk</button>
+            <button type="submit" className="btn-primary">Masuk ke Portal</button>
           </form>
 
-          <div>
-            <p style={{ fontSize: '0.85rem', marginBottom: '0.5rem', marginTop: '1rem' }}>Atau gunakan akun testing cepat:</p>
+          <div style={{ marginTop: '1rem' }}>
+            <p style={{ fontSize: '0.85rem', marginBottom: '1rem' }}>Atau klik cepat untuk mencoba:</p>
             <div className="quick-logins">
-              <div className="user-badge" onClick={() => autofillLogin('sarah')}>Akun Sarah</div>
-              <div className="user-badge" onClick={() => autofillLogin('andi')}>Akun Andi</div>
+              <div className="user-badge" onClick={() => { setUsername('sarah'); setPassword('123'); }}>🔑 Portal User (Sarah)</div>
+              <div className="user-badge" onClick={() => { setUsername('budi'); setPassword('123'); }}>🔥 Portal Trainer (Budi)</div>
             </div>
           </div>
         </div>
@@ -170,47 +188,149 @@ function App() {
     );
   }
 
-  // --- Render Dashboard ---
-  const completedCount = habits.filter(h => h.completed).length;
+  // --- TRAINER PORTAL ---
+  if (currentUser.role === 'trainer') {
+    const students = currentUser.studentIds.map(id => Object.values(db).find(u => u.id === id));
+    const selectedStudent = students.find(s => s.id === selectedStudentId);
+
+    return (
+      <div className="app-container">
+        <aside className="sidebar">
+          <div className="avatar">
+            <img src={currentUser.avatar} alt="Trainer" />
+          </div>
+          <div className="user-info">
+            <h2>{currentUser.name} (Trainer)</h2>
+            <p>{currentUser.expertise}</p>
+          </div>
+
+          <div className="stats-grid">
+            <div className="stat-card">
+              <div className="stat-value">{students.length}</div>
+              <div className="stat-label">Total Student</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-value">5</div>
+              <div className="stat-label">Sesi Besok</div>
+            </div>
+          </div>
+
+          <button className="btn-logout" onClick={handleLogout}>Keluar</button>
+        </aside>
+
+        <main className="main-content">
+          <section className="glass-card">
+            <h2 className="section-title">Manajemen Siswa</h2>
+            <div style={{ display: 'flex', gap: '1rem', marginTop: '2rem', flexWrap: 'wrap' }}>
+              {students.map(student => (
+                <div 
+                  key={student.id} 
+                  className={`trainer-student-card ${selectedStudentId === student.id ? 'active' : ''}`}
+                  onClick={() => setSelectedStudentId(student.id)}
+                >
+                  <img src={student.avatar} alt={student.name} />
+                  <div>
+                    <h4>{student.name}</h4>
+                    <p>Level {student.level} · {student.streak}🔥</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {selectedStudent && (
+            <div style={{ animation: 'slideUp 0.4s ease-out' }}>
+              <section className="glass-card" style={{ marginBottom: '2rem' }}>
+                <div className="section-header">
+                  <h2 className="section-title">Progress: {selectedStudent.name}</h2>
+                  <span style={{ color: 'var(--success)' }}>Online</span>
+                </div>
+                <div className="habit-list">
+                  {selectedStudent.habits.map(h => (
+                    <div key={h.id} className={`habit-item ${h.completed ? 'completed' : ''}`} style={{ cursor: 'default' }}>
+                      <div className="habit-info">
+                        <div className="habit-icon">{h.icon}</div>
+                        <div className="habit-text">
+                          <h4>{h.title}</h4>
+                          <p>{h.completed ? 'Selesai' : 'Sedang Dikerjakan'}</p>
+                        </div>
+                      </div>
+                      <div className="check-circle">{h.completed && <CheckIcon />}</div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="glass-card">
+                <h2 className="section-title">Beri Instruksi / Goals</h2>
+                <div style={{ marginTop: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <textarea 
+                    className="form-input" 
+                    rows="3" 
+                    placeholder={`Kirim pesan untuk ${selectedStudent.name}...`}
+                    value={newAdvice}
+                    onChange={(e) => setNewAdvice(e.target.value)}
+                    style={{ background: 'rgba(0,0,0,0.3)', width: '100%' }}
+                  />
+                  <button className="btn-primary" onClick={sendAdvice}>
+                    <MessageIcon /> Kirim ke Dashboard Siswa
+                  </button>
+                </div>
+              </section>
+            </div>
+          )}
+
+          {!selectedStudent && (
+            <div className="glass-card" style={{ textAlign: 'center', padding: '4rem' }}>
+              <UserIcon />
+              <p style={{ marginTop: '1rem', color: 'var(--text-secondary)' }}>
+                Pilih seorang siswa di atas untuk melihat progress dan memberikan instruksi.
+              </p>
+            </div>
+          )}
+        </main>
+      </div>
+    );
+  }
+
+  // --- USER PORTAL ---
+  const completedCount = currentUser.habits.filter(h => h.completed).length;
 
   return (
     <div className="app-container">
-      {/* Sidebar Profile */}
       <aside className="sidebar">
         <div className="avatar">
-          <img src={currentUser.avatar} alt="Profile" />
+          <img src={currentUser.avatar} alt="User" />
         </div>
-
         <div className="user-info">
           <h2>{currentUser.name}</h2>
-          <p>Level {currentUser.level} · Konsisten {currentUser.streak} Hari 🔥</p>
+          <p>Level {currentUser.level} · Consistent {currentUser.streak} Days 🔥</p>
         </div>
-
         <div className="stats-grid">
           <div className="stat-card">
-            <div className="stat-value">{completedCount}/{habits.length}</div>
-            <div className="stat-label">Habit Selesai</div>
+            <div className="stat-value">{completedCount}/{currentUser.habits.length}</div>
+            <div className="stat-label">Completed</div>
           </div>
           <div className="stat-card">
             <div className="stat-value">{currentUser.stats.totalSessions}</div>
-            <div className="stat-label">Sesi Training</div>
+            <div className="stat-label">Sessions</div>
           </div>
         </div>
-
-        <div className="stat-card" style={{ width: '100%', marginTop: '1rem', background: 'rgba(59, 130, 246, 0.1)' }}>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Next Milestone:</p>
-          <p style={{ color: 'var(--accent-color)', fontWeight: 600 }}>{currentUser.stats.milestone}</p>
-        </div>
-
-        <button className="btn-logout" onClick={handleLogout}>
-          Keluar (Logout)
-        </button>
+        <button className="btn-logout" onClick={handleLogout}>Logout</button>
       </aside>
 
-      {/* Main Panel */}
       <main className="main-content">
+        {/* Interaction Notification from Trainer */}
+        {currentUser.advice && (
+          <div className="trainer-message-bubble">
+            <div className="bubble-header">
+              <MessageIcon />
+              <span>Instruksi dari {currentUser.focus.trainer}</span>
+            </div>
+            <p>"{currentUser.advice}"</p>
+          </div>
+        )}
 
-        {/* Dynamic Focus Header */}
         <div className="focus-habit">
           <div className="focus-info">
             <h3>Jadwal Latihanmu Terdekat</h3>
@@ -219,21 +339,16 @@ function App() {
           <button className="btn-start">Mulai Sesi ({currentUser.focus.time})</button>
         </div>
 
-        {/* Habit Tracker Section */}
         <section className="glass-card">
           <div className="section-header">
             <h2 className="section-title">Habit Tracker Harian</h2>
-            <div style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-              Memengaruhi menu latihan besok
-            </div>
           </div>
-
           <div className="habit-list">
-            {habits.map(habit => (
+            {currentUser.habits.map(habit => (
               <div
                 key={habit.id}
                 className={`habit-item ${habit.completed ? 'completed' : ''}`}
-                onClick={() => toggleHabit(habit.id)}
+                onClick={() => toggleHabit(currentUser.id, habit.id)}
               >
                 <div className="habit-info">
                   <div className="habit-icon">{habit.icon}</div>
@@ -242,58 +357,15 @@ function App() {
                     <p>{habit.description}</p>
                   </div>
                 </div>
-                <div className="check-circle">
-                  {habit.completed && <CheckIcon />}
-                </div>
+                <div className="check-circle">{habit.completed && <CheckIcon />}</div>
               </div>
             ))}
           </div>
         </section>
-
-        {/* Booking Section */}
-        <section className="glass-card">
-          <div className="section-header">
-            <h2 className="section-title">Booking Trainer (Next Session)</h2>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--accent-color)' }}>
-              <CalendarIcon /> Lihat Semua Jadwal
-            </span>
-          </div>
-
-          <div className="trainers-grid">
-            {mockTrainers.map(trainer => (
-              <div key={trainer.id} className="trainer-card glass-card" style={{ padding: '1.5rem' }}>
-                <div className="trainer-header">
-                  <img src={trainer.image} alt={trainer.name} className="trainer-avatar" />
-                  <div className="trainer-info">
-                    <h4>{trainer.name}</h4>
-                    <p>{trainer.expertise}</p>
-                  </div>
-                </div>
-
-                <div style={{ margin: '1rem 0' }}>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>Fokus:</div>
-                  <div className="tags">
-                    {trainer.tags.map(tag => (
-                      <span key={tag} className="tag">{tag}</span>
-                    ))}
-                  </div>
-                </div>
-
-                <div style={{ margin: '1rem 0', padding: '0.75rem', background: 'rgba(0,0,0,0.2)', borderRadius: '8px', fontSize: '0.9rem' }}>
-                  <strong style={{ color: 'var(--success)' }}>Tersedia:</strong> {trainer.available}
-                </div>
-
-                <button className="btn-book" onClick={() => alert(`Booking sesi dengan ${trainer.name} berhasil!`)}>
-                  Booking Sekarang
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
-
       </main>
     </div>
   );
 }
 
 export default App;
+
